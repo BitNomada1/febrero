@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Reporte Académico - Dashboard Empresarial</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #eef1f5;
+    margin:0;
+    padding:30px;
+    color:#2c3e50;
+}
+
+.container{
+    max-width:1200px;
+    margin:auto;
+}
+
+h1{
+    text-align:center;
+    margin-bottom:30px;
+    font-weight:600;
+    color:#1f2d3d;
+}
+
+.card{
+    background:white;
+    padding:25px;
+    border-radius:12px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.08);
+    margin-bottom:25px;
+}
+
+input{
+    padding:10px;
+    border:1px solid #dcdfe6;
+    border-radius:8px;
+    outline:none;
+    width:200px;
+}
+
+input:focus{
+    border-color:#2f80ed;
+}
+
+button{
+    padding:10px 18px;
+    border:none;
+    border-radius:8px;
+    background:#2f80ed;
+    color:white;
+    font-weight:500;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+button:hover{
+    background:#1c5dc9;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:20px;
+    font-size:14px;
+}
+
+th{
+    background:#1f2d3d;
+    color:white;
+    padding:12px;
+}
+
+td{
+    padding:10px;
+    border-bottom:1px solid #eee;
+}
+
+tr:hover{
+    background:#f8f9fb;
+}
+
+.badge{
+    padding:6px 12px;
+    border-radius:20px;
+    font-size:12px;
+    font-weight:600;
+}
+
+.aprobado{
+    background:#e6f7ee;
+    color:#1e8e3e;
+}
+
+.reprobado{
+    background:#fdeaea;
+    color:#d93025;
+}
+
+.kpi-container{
+    display:flex;
+    gap:20px;
+    flex-wrap:wrap;
+    margin-bottom:25px;
+}
+
+.kpi{
+    flex:1;
+    min-width:180px;
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    box-shadow:0 4px 10px rgba(0,0,0,0.06);
+    text-align:center;
+}
+
+.kpi h2{
+    margin:0;
+    font-size:28px;
+    color:#2f80ed;
+}
+
+.kpi p{
+    margin:5px 0 0;
+    font-size:13px;
+    color:#6c757d;
+}
+
+canvas{
+    margin-top:20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Reporte Académico - Dashboard de Rendimiento</h1>
+
+<div class="card">
+<h3>Ingresar Estudiante</h3>
+<input type="text" id="nombre" placeholder="Nombre del estudiante">
+<input type="number" id="nota" placeholder="Nota (0 - 5)" min="0" max="5" step="0.1">
+<button onclick="agregarEstudiante()">Agregar</button>
+</div>
+
+<div class="kpi-container">
+    <div class="kpi">
+        <h2 id="promedio">0</h2>
+        <p>Promedio General</p>
+    </div>
+
+    <div class="kpi">
+        <h2 id="aprobados">0</h2>
+        <p>Total Aprobados</p>
+    </div>
+
+    <div class="kpi">
+        <h2 id="reprobados">0</h2>
+        <p>Total Reprobados</p>
+    </div>
+
+    <div class="kpi">
+        <h2 id="mejorNota">0</h2>
+        <p>Mejor Nota</p>
+    </div>
+
+    <div class="kpi">
+        <h2><span id="porcentaje">0</span>%</h2>
+        <p>Porcentaje de Aprobación</p>
+    </div>
+</div>
+
+<div class="card">
+<table>
+<thead>
+<tr>
+<th>Estudiante</th>
+<th>Nota</th>
+<th>Estado</th>
+</tr>
+</thead>
+<tbody id="tablaEstudiantes">
+</tbody>
+</table>
+</div>
+
+<div class="card">
+<canvas id="graficoResultados"></canvas>
+</div>
+
+</div>
+
+<script>
+let estudiantes = [];
+let chart;
+
+function agregarEstudiante(){
+    const nombre = document.getElementById("nombre").value.trim();
+    const nota = parseFloat(document.getElementById("nota").value);
+
+    if(nombre === "" || isNaN(nota)){
+        alert("Ingrese datos válidos");
+        return;
+    }
+
+    const estado = nota >= 3 ? "Aprobado" : "Reprobado";
+
+    estudiantes.push({nombre, nota, estado});
+
+    actualizarTabla();
+    calcularEstadisticas();
+    actualizarGrafico();
+
+    document.getElementById("nombre").value="";
+    document.getElementById("nota").value="";
+}
+
+function actualizarTabla(){
+    const tabla = document.getElementById("tablaEstudiantes");
+    tabla.innerHTML="";
+
+    estudiantes.forEach(est=>{
+        tabla.innerHTML += `
+        <tr>
+            <td>${est.nombre}</td>
+            <td>${est.nota}</td>
+            <td>
+                <span class="badge ${est.estado === "Aprobado" ? "aprobado" : "reprobado"}">
+                    ${est.estado}
+                </span>
+            </td>
+        </tr>
+        `;
+    });
+}
+
+function calcularEstadisticas(){
+    const total = estudiantes.length;
+    if(total === 0) return;
+
+    let suma = 0;
+    let aprobados = 0;
+    let mejor = 0;
+
+    estudiantes.forEach(est=>{
+        suma += est.nota;
+        if(est.estado === "Aprobado") aprobados++;
+        if(est.nota > mejor) mejor = est.nota;
+    });
+
+    let promedio = (suma / total).toFixed(2);
+    let reprobados = total - aprobados;
+    let porcentaje = ((aprobados / total) * 100).toFixed(1);
+
+    document.getElementById("promedio").textContent = promedio;
+    document.getElementById("aprobados").textContent = aprobados;
+    document.getElementById("reprobados").textContent = reprobados;
+    document.getElementById("mejorNota").textContent = mejor;
+    document.getElementById("porcentaje").textContent = porcentaje;
+}
+
+function actualizarGrafico(){
+    const aprobados = estudiantes.filter(e=>e.estado==="Aprobado").length;
+    const reprobados = estudiantes.filter(e=>e.estado==="Reprobado").length;
+
+    const ctx = document.getElementById("graficoResultados");
+
+    if(chart) chart.destroy();
+
+    chart = new Chart(ctx,{
+        type:'doughnut',
+        data:{
+            labels:["Aprobados","Reprobados"],
+            datasets:[{
+                data:[aprobados, reprobados],
+                backgroundColor:["#1e8e3e","#d93025"]
+            }]
+        },
+        options:{
+            plugins:{
+                legend:{
+                    position:"bottom"
+                }
+            }
+        }
+    });
+}
+</script>
+
+</body>
+</html>
